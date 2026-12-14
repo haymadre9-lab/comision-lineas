@@ -1,1 +1,9 @@
-
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.json
+*.pdf
+*.docx
+!manifest.webmanifest
+.DS_Store
