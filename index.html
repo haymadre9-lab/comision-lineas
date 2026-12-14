@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Comisión de Líneas EMB</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b5fa5">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Panel de trabajo: cabecera fija con pestañas, contenido en una columna de fichas.
+   Paleta de señalética de transporte: pizarra azulada + ámbar de aviso. */
+:root{
+  --bg:#f4f6f8; --surface:#ffffff; --surface-2:#eef1f5; --line:#d4dae2;
+  --fg:#16202b; --fg-soft:#5a6978; --accent:#0b5fa5; --accent-soft:#e3eefa;
+  --amber:#b56a00; --amber-soft:#fdf0d9; --green:#1b6b3a; --green-soft:#e0f2e6;
+  --red:#a32020; --red-soft:#fbe6e6;
+  --f-disp:'Barlow Semi Condensed',Arial Narrow,system-ui,sans-serif;
+  --f-body:'Inter',system-ui,-apple-system,Segoe UI,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+  --bg:#121820; --surface:#1a222c; --surface-2:#222c38; --line:#33404f;
+  --fg:#e7edf3; --fg-soft:#9aabbc; --accent:#5fa8e8; --accent-soft:#17304a;
+  --amber:#e0a44a; --amber-soft:#3a2d16; --green:#6cc78f; --green-soft:#16301f;
+  --red:#e78585; --red-soft:#3a1c1c; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#121820; --surface:#1a222c; --surface-2:#222c38; --line:#33404f;
+  --fg:#e7edf3; --fg-soft:#9aabbc; --accent:#5fa8e8; --accent-soft:#17304a;
+  --amber:#e0a44a; --amber-soft:#3a2d16; --green:#6cc78f; --green-soft:#16301f;
+  --red:#e78585; --red-soft:#3a1c1c; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--f-body);-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:var(--f-disp);margin:0;letter-spacing:.01em;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+
+header{position:sticky;top:0;z-index:10;background:var(--surface);border-bottom:1px solid var(--line)}
+.hwrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-family:var(--f-disp);font-size:21px;font-weight:700;line-height:1.1}
+.brand small{display:block;font-size:11px;font-weight:500;color:var(--fg-soft);letter-spacing:.09em;text-transform:uppercase}
+.spacer{flex:1}
+nav{display:flex;gap:2px;overflow-x:auto;padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{background:none;border:0;border-bottom:2px solid transparent;padding:9px 13px;cursor:pointer;
+  color:var(--fg-soft);font-family:var(--f-disp);font-size:16px;font-weight:600;white-space:nowrap}
+nav button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+nav button:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:18px 48px;max-width:1180px;margin:0 auto}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.card>h2{font-size:18px;margin-bottom:4px}
+.card>h2+p{margin:0 0 14px;color:var(--fg-soft);font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{background:var(--accent);color:#fff;border:1px solid var(--accent);border-radius:7px;padding:8px 14px;
+  cursor:pointer;font-weight:600;font-size:14px}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn.quiet{background:var(--surface-2);color:var(--fg);border-color:var(--line)}
+.btn.danger{background:transparent;color:var(--red);border-color:var(--red)}
+.btn:disabled{opacity:.45;cursor:default}
+input[type=text],input[type=date],input[type=number],select,textarea{
+  background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:7px 9px;min-width:0;width:100%}
+label.fld{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--fg-soft);font-weight:600}
+.grid{display:grid;gap:10px}
+.tiles{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.tile{background:var(--surface-2);border-radius:9px;padding:12px}
+.tile b{display:block;font-family:var(--f-disp);font-size:28px;line-height:1}
+.tile span{font-size:12px;color:var(--fg-soft)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:6px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-family:var(--f-disp);font-size:13px;color:var(--fg-soft);text-transform:uppercase;letter-spacing:.05em;
+  position:sticky;top:0;background:var(--surface);z-index:1}
+tbody tr:hover{background:var(--surface-2)}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:600;
+  font-variant-numeric:tabular-nums}
+.p-ok{background:var(--green-soft);color:var(--green)}
+.p-warn{background:var(--amber-soft);color:var(--amber)}
+.p-bad{background:var(--red-soft);color:var(--red)}
+.p-info{background:var(--accent-soft);color:var(--accent)}
+.p-mute{background:var(--surface-2);color:var(--fg-soft)}
+.empty{text-align:center;padding:34px 16px;color:var(--fg-soft)}
+.empty b{display:block;font-family:var(--f-disp);font-size:19px;color:var(--fg);margin-bottom:6px}
+.note{font-size:12.5px;color:var(--fg-soft)}
+.warnbox{background:var(--amber-soft);border:1px solid var(--amber);color:var(--amber);
+  border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+.okbox{background:var(--green-soft);border:1px solid var(--green);color:var(--green);
+  border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);
+  padding:0;max-width:min(680px,94vw);width:100%}
+dialog::backdrop{background:rgba(10,16,22,.55)}
+.dlg-h{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.dlg-h h3{font-size:17px;flex:1}
+.dlg-b{padding:16px;max-height:62vh;overflow:auto}
+.dlg-f{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.x{background:none;border:0;cursor:pointer;color:var(--fg-soft);font-size:21px;line-height:1;padding:2px 6px}
+.diff-add{color:var(--green)} .diff-del{color:var(--red);text-decoration:line-through}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));
+  background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;z-index:50;
+  box-shadow:0 6px 20px rgba(0,0,0,.25)}
+@media print{
+  header,nav,.noprint{display:none!important}
+  body{background:#fff;color:#000} main{padding:0;max-width:none}
+  .card{border:0;padding:0;margin:0}
+  table{font-size:11px} th,td{border-bottom:1px solid #000;padding:3px 5px}
+  th{background:#fff;color:#000}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="hwrap">
+    <div class="brand">Comisión de Líneas<small>EMB · Ezkerraldea Meatzaldea Bus</small></div>
+    <div class="spacer"></div>
+    <span id="syncEstado" class="pill p-mute" hidden></span>
+    <span id="estado" class="pill p-mute">sin datos</span>
+    <button class="btn quiet" id="btnTema" title="Cambiar tema">Tema</button>
+  </div>
+  <nav id="tabs" role="tablist">
+    <button role="tab" data-v="inicio" aria-selected="true">Inicio</button>
+    <button role="tab" data-v="padron" aria-selected="false">Padrón</button>
+    <button role="tab" data-v="bajas" aria-selected="false">Bajas largas</button>
+    <button role="tab" data-v="convs" aria-selected="false">Convocatorias</button>
+    <button role="tab" data-v="acta" aria-selected="false">Acta</button>
+    <button role="tab" data-v="fichero" aria-selected="false">Excel y copias</button>
+    <button role="tab" data-v="sync" aria-selected="false">Sincronizar</button>
+  </nav>
+</header>
+
+<main>
+
+<!-- ───────────── INICIO ───────────── -->
+<section id="v-inicio">
+  <div id="sinDatos" class="card" hidden>
+    <div class="empty">
+      <b>Todavía no hay datos cargados</b>
+      <p>Carga tu Excel de la comisión y la app se queda con el padrón, las bajas largas y las convocatorias.
+         Todo se guarda en este dispositivo: no sale nada a internet.</p>
+      <div class="row" style="justify-content:center;margin-top:14px">
+        <button class="btn" id="btnCargaInicio">Cargar mi Excel</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="conDatos" hidden>
+    <div class="card">
+      <h2>Situación actual</h2>
+      <p>Resumen de lo que hay cargado en este dispositivo.</p>
+      <div class="tiles">
+        <div class="tile"><b class="num" id="kConductores">0</b><span>conductores en el padrón</span></div>
+        <div class="tile"><b class="num" id="kLineas">0</b><span>líneas con plaza</span></div>
+        <div class="tile"><b class="num" id="kGrupo0">0</b><span>en Grupo 0</span></div>
+        <div class="tile"><b class="num" id="kBajas">0</b><span>bajas largas</span></div>
+        <div class="tile"><b class="num" id="kConvs">0</b><span>convocatorias abiertas</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Lo que falta por revisar</h2>
+      <p>Avisos que detecta la app sobre los datos cargados. Pincha uno para ir a arreglarlo.</p>
+      <div id="avisos"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── PADRÓN ───────────── -->
+<section id="v-padron" hidden>
+  <div class="card">
+    <h2>Padrón de conductores</h2>
+    <p>Busca por matrícula, nombre, línea o letra de franqueo. Pincha una fila para editarla.</p>
+    <div class="row">
+      <input type="text" id="qPadron" placeholder="Buscar: 5851, García, 3122, D38R…" style="flex:1;min-width:200px">
+      <select id="fPadron" style="width:auto">
+        <option value="">Todos</option>
+        <option value="g0">Solo Grupo 0</option>
+        <option value="sinletra">Sin letra</option>
+        <option value="sinantig">Sin antigüedad</option>
+        <option value="baja">De baja larga</option>
+      </select>
+      <button class="btn ghost" id="btnNuevoCond">Añadir conductor</button>
+    </div>
+    <p class="note" id="cPadron" style="margin:10px 0 0"></p>
+    <div class="scroll" style="max-height:62vh;margin-top:8px">
+      <table id="tPadron">
+        <thead><tr><th>Matr.</th><th>Nombre</th><th>Línea</th><th>Letra</th><th>Turno</th>
+          <th>Tipo</th><th>Antigüedad</th><th>Vac.</th><th>Zona</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── BAJAS LARGAS ───────────── -->
+<section id="v-bajas" hidden>
+  <div class="card">
+    <h2>Bajas largas</h2>
+    <p>Titulares ausentes cuya plaza la cubre otro conductor con la misma letra y una <b>R</b> detrás.
+       Cuando el titular vuelve, el suplente pierde la línea y pasa al Grupo 0.</p>
+    <div class="row"><button class="btn ghost" id="btnNuevaBaja">Añadir baja larga</button></div>
+    <div class="scroll" style="margin-top:12px">
+      <table id="tBajas">
+        <thead><tr><th>Titular</th><th>Línea</th><th>Letra</th><th>Turno</th><th>Tipo</th>
+          <th>Le cubre</th><th>Letra prov.</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── CONVOCATORIAS ───────────── -->
+<section id="v-convs" hidden>
+  <div id="listaConvs">
+    <div class="card">
+      <h2>Convocatorias</h2>
+      <p>Cada convocatoria es un expediente: las plazas que salen, quién las pide y el reparto por antigüedad.</p>
+      <div class="row">
+        <button class="btn" id="btnNuevaConvO">Nueva convocatoria ordinaria</button>
+        <button class="btn ghost" id="btnNuevaConvP">Nueva de relevos provisionales</button>
+      </div>
+      <div id="convsBox" style="margin-top:14px"></div>
+    </div>
+  </div>
+
+  <div id="detalleConv" hidden>
+    <div class="card">
+      <div class="row">
+        <button class="btn quiet" id="btnVolverConvs">‹ Convocatorias</button>
+        <div class="spacer"></div>
+        <span id="convEstado" class="pill p-info"></span>
+        <button class="btn quiet" id="btnCerrarConv">Cerrar convocatoria</button>
+      </div>
+      <h2 style="margin-top:12px" id="convTitulo"></h2>
+      <p id="convSub"></p>
+      <label class="fld" style="max-width:280px;margin-top:6px">Mes del acta
+        <input type="text" id="convMes" placeholder="DICIEMBRE 2026">
+      </label>
+      <label class="row" style="gap:8px;margin-top:12px;font-size:13.5px">
+        <input type="checkbox" id="convCascada" style="width:auto">
+        <span>Las plazas que dejan los adjudicados entran en esta misma convocatoria</span>
+      </label>
+    </div>
+
+    <div class="card">
+      <h2>1 · Plazas que salen</h2>
+      <p id="vacSub">Las vacantes de esta convocatoria.</p>
+      <div class="row"><button class="btn ghost" id="btnNuevaVac">Añadir plaza</button></div>
+      <div class="scroll" style="margin-top:12px"><table id="tVac"><thead></thead><tbody></tbody></table></div>
+    </div>
+
+    <div class="card">
+      <h2>2 · Solicitudes</h2>
+      <p>Las líneas se piden por orden de preferencia. Quien coge una, ya no opta a las siguientes.</p>
+      <div class="row"><button class="btn ghost" id="btnNuevaSol">Añadir solicitud</button></div>
+      <div class="scroll" style="margin-top:12px"><table id="tSol"><thead></thead><tbody></tbody></table></div>
+    </div>
+
+    <div class="card">
+      <h2>3 · Reparto por antigüedad</h2>
+      <p>Se recalcula solo cada vez que tocas algo. A cada uno, la primera de sus líneas pedidas que siga libre.</p>
+      <div id="resultadoBox"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── ACTA ───────────── -->
+<section id="v-acta" hidden>
+  <div class="card noprint">
+    <h2>Acta para publicar</h2>
+    <p>Elige la convocatoria y sale el acta lista para imprimir o guardar en PDF desde el navegador.</p>
+    <div class="row">
+      <select id="actaSel" style="flex:1;min-width:200px"></select>
+      <button class="btn" id="btnImprimir">Imprimir / PDF</button>
+      <button class="btn ghost" id="btnActaXls">Descargar en Excel</button>
+    </div>
+  </div>
+  <div class="card" id="actaBox"></div>
+</section>
+
+<!-- ───────────── EXCEL Y COPIAS ───────────── -->
+<section id="v-fichero" hidden>
+  <div class="card">
+    <h2>Cargar un Excel</h2>
+    <p>Vale tu Excel de siempre y también el que genera esta app. Antes de cambiar nada
+       te enseño qué cambia y decides tú.</p>
+    <div class="row">
+      <input type="file" id="fileXls" accept=".xlsx,.xlsm,.xls" style="flex:1;min-width:220px">
+    </div>
+    <p class="note" style="margin-top:10px">Lee las hojas <b>Datos</b>, <b>Provisionales</b>,
+      <b>Conv_Provisionales</b>, <b>Convocatoria</b> y <b>Solicitudes</b>. Lo que no reconoce, lo ignora.</p>
+  </div>
+
+  <div class="card">
+    <h2>Generar el Excel</h2>
+    <p>Saca un Excel con el padrón, las bajas y las convocatorias tal y como están ahora,
+       para compartirlo o retocarlo fuera de la app.</p>
+    <div class="row">
+      <button class="btn" id="btnExportXls">Descargar Excel</button>
+      <button class="btn ghost" id="btnExportJson">Copia de seguridad (.json)</button>
+      <input type="file" id="fileJson" accept=".json" style="display:none">
+      <button class="btn quiet" id="btnImportJson">Restaurar copia</button>
+    </div>
+    <p class="note" style="margin-top:10px">El Excel que genera la app lleva los datos ya calculados, sin fórmulas.
+      Es para leer, compartir y volver a cargar; el que calcula es esta app.</p>
+  </div>
+
+  <div class="card">
+    <h2>Borrar todo</h2>
+    <p>Elimina de este dispositivo el padrón, las bajas y las convocatorias. No se puede deshacer.</p>
+    <div class="row"><button class="btn danger" id="btnBorrar">Borrar los datos de este dispositivo</button></div>
+  </div>
+</section>
+
+
+<!-- ───────────── SINCRONIZAR ───────────── -->
+<section id="v-sync" hidden>
+  <div class="warnbox" id="syAviso">Rellena los tres datos de abajo en el móvil y en el ordenador,
+    con la <b>misma contraseña</b>, y los dos trabajarán sobre lo mismo.</div>
+
+  <div class="card">
+    <h2>Tu servidor</h2>
+    <p>Los datos van cifrados: el servidor guarda un bloque que no puede leer, y la contraseña
+       no sale nunca de tus aparatos. Si la pierdes, no hay forma de recuperar lo subido.</p>
+    <div class="grid" style="grid-template-columns:1fr">
+      <label class="fld">Dirección del proyecto
+        <input type="text" id="syUrl" placeholder="https://xxxxxxxx.supabase.co" autocomplete="off"></label>
+      <label class="fld">Clave pública (anon)
+        <input type="text" id="syKey" placeholder="eyJhbGciOi…" autocomplete="off"></label>
+      <label class="fld">Contraseña de cifrado — la misma en los dos aparatos
+        <input type="password" id="syPass" placeholder="la que tú elijas" autocomplete="new-password"></label>
+      <label class="fld">Nombre de este aparato
+        <input type="text" id="syNombre" placeholder="móvil"></label>
+    </div>
+    <label class="row" style="gap:8px;margin-top:12px;font-size:13.5px">
+      <input type="checkbox" id="syAuto" style="width:auto">
+      <span>Sincronizar solo cada vez que cambio algo</span>
+    </label>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" id="btnSyncGuardar">Guardar y probar</button>
+      <button class="btn ghost" id="btnSyncAhora">Sincronizar ahora</button>
+      <button class="btn quiet" id="btnSyncOlvida">Olvidar en este aparato</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Preparar la tabla, solo la primera vez</h2>
+    <p>En tu proyecto de Supabase, entra en el editor de SQL, pega esto y dale a ejecutar.</p>
+    <div class="scroll"><pre id="sySql" style="font-size:12px;background:var(--surface-2);padding:12px;
+      border-radius:8px;margin:0;white-space:pre"></pre></div>
+    <div class="row" style="margin-top:10px"><button class="btn quiet" id="btnCopiaSql">Copiar</button></div>
+    <p class="note" style="margin-top:10px">La tabla deja escribir a cualquiera que tenga la clave pública,
+      que es lo normal en Supabase. Por eso lo que se guarda va cifrado: sin tu contraseña son datos ilegibles,
+      y el identificador de la fila también sale de ella, así que nadie sabe ni dónde mirar.</p>
+  </div>
+</section>
+
+</main>
+
+<dialog id="dlg">
+  <div class="dlg-h"><h3 id="dlgT"></h3><button class="x" id="dlgX" aria-label="Cerrar">×</button></div>
+  <div class="dlg-b" id="dlgB"></div>
+  <div class="dlg-f" id="dlgF"></div>
+</dialog>
+
+<script src="vendor-xlsx.js"></script>
+<script src="sync.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
