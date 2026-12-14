@@ -45,10 +45,12 @@ async function descifrar(paq){
 
 /* ── llamadas a Supabase ── */
 async function api(ruta, opts={}){
+  /* Las claves nuevas de Supabase (sb_publishable_…) no son JWT y no valen
+     en el header Authorization: van solo en apikey. Las antiguas (eyJ…) sí. */
+  const cab = { apikey:CFG.key, "Content-Type":"application/json" };
+  if(/^eyJ/.test(CFG.key)) cab.Authorization = "Bearer " + CFG.key;
   const r = await fetch(CFG.url.replace(/\/+$/,"") + "/rest/v1/" + ruta, {
-    ...opts,
-    headers: { apikey:CFG.key, Authorization:"Bearer "+CFG.key,
-               "Content-Type":"application/json", ...(opts.headers||{}) }
+    ...opts, headers: { ...cab, ...(opts.headers||{}) }
   });
   if(!r.ok) throw new Error("El servidor ha respondido " + r.status + ": " + (await r.text()).slice(0,180));
   const t = await r.text();
