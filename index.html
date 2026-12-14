@@ -88,6 +88,12 @@ tbody tr:hover{background:var(--surface-2)}
 .p-bad{background:var(--red-soft);color:var(--red)}
 .p-info{background:var(--accent-soft);color:var(--accent)}
 .p-mute{background:var(--surface-2);color:var(--fg-soft)}
+.convo{cursor:pointer;margin-bottom:10px;border:1px solid transparent}
+.convo>span{display:block;color:var(--fg-soft);font-size:13px;margin-top:2px}
+.convo>span b{display:inline;font-family:var(--f-body);font-size:13px}
+.convo:hover{border-color:var(--line)}
+.convo.archivada{background:var(--surface-2);opacity:.72;border-style:dashed;border-color:var(--line)}
+.convo.archivada b{color:var(--fg-soft);font-weight:600}
 .empty{text-align:center;padding:34px 16px;color:var(--fg-soft)}
 .empty b{display:block;font-family:var(--f-disp);font-size:19px;color:var(--fg);margin-bottom:6px}
 .note{font-size:12.5px;color:var(--fg-soft)}

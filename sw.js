@@ -1,6 +1,6 @@
 /* Guarda la app en el móvil para que funcione sin cobertura.
    Los datos NO pasan por aquí: viven en el almacenamiento del navegador. */
-const CACHE = "comision-lineas-v4";
+const CACHE = "comision-lineas-v6";
 const FICHEROS = ["./","./index.html","./app.js","./sync.js","./vendor-xlsx.js",
   "./manifest.webmanifest","./icono-192.png","./icono-512.png"];
 

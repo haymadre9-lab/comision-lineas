@@ -18,6 +18,7 @@ const $  = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 
 function toast(m, ms=3200){
+  document.querySelectorAll(".toast").forEach(t=>t.remove());   // uno cada vez, sin pisarse
   const d = document.createElement("div"); d.className="toast"; d.textContent=m;
   document.body.appendChild(d); setTimeout(()=>d.remove(), ms);
 }
@@ -290,20 +291,56 @@ function pintaConvs(){
       '<p>Abre una para meter las plazas que salen y las solicitudes.</p></div>';
     return;
   }
-  DB.convs.forEach((c,i) => {
+  ordenadas().forEach(({ c, i }) => {
     const r = adjudicar(c);
     const dadas = r.vac.filter(v=>v.para).length;
+    const arch = c.estado === "cerrada";
     const d = document.createElement("div");
-    d.className = "tile"; d.style.cursor="pointer"; d.style.marginBottom="8px";
+    d.className = "tile convo" + (arch ? " archivada" : "");
     d.onclick = () => { convAbierta = i; pinta(); };
     d.innerHTML =
-      '<div class="row"><b style="font-size:17px;flex:1">'+esc(c.nombre)+'</b>'+
-      '<span class="pill '+(c.estado==="cerrada"?"p-mute":"p-ok")+'">'+(c.estado==="cerrada"?"cerrada":"abierta")+'</span></div>'+
+      '<div class="row"><b style="font-size:17px;flex:1;min-width:0">'+esc(c.nombre)+'</b>'+
+      '<span class="pill '+(arch?"p-mute":"p-ok")+'">'+(arch?"archivada":"abierta")+'</span></div>'+
       '<span>'+(c.tipo==="prov"?"Relevos provisionales":"Ordinaria")+' · '+
       c.vacantes.length+' plazas · '+c.solicitudes.filter(s=>!s.anulada).length+' solicitudes · '+
       '<b class="num">'+dadas+'</b> adjudicadas</span>';
+    const fila = document.createElement("div");
+    fila.className = "row"; fila.style.marginTop = "10px";
+    boton(fila, "Editar", "quiet", () => editaConv(i));
+    boton(fila, arch ? "Desarchivar" : "Archivar", "quiet", () => {
+      c.estado = arch ? "abierta" : "cerrada"; guardar(); pinta();
+      toast(arch ? "Vuelve a estar abierta" : "Archivada");
+    });
+    boton(fila, "Borrar", "danger", () => confirmar("Borrar «"+c.nombre+"»?",
+      "Se van sus "+c.vacantes.length+" plazas y sus "+c.solicitudes.length+
+      " solicitudes. Esto no se puede deshacer.",
+      () => { DB.convs.splice(i,1); guardar(); pinta(); toast("Convocatoria borrada"); }));
+    d.appendChild(fila);
     box.appendChild(d);
   });
+}
+/* la más nueva arriba; las que vienen de antes del cambio, al final */
+function ordenadas(){
+  return DB.convs.map((c,i) => ({ c, i }))
+    .sort((x,y) => (y.c.creada||0) - (x.c.creada||0) || y.i - x.i);
+}
+function boton(dentro, txt, clase, fn){
+  const b = document.createElement("button");
+  b.className = "btn " + clase; b.textContent = txt;
+  b.onclick = e => { e.stopPropagation(); fn(); };
+  dentro.appendChild(b);
+}
+function editaConv(i){
+  const c = DB.convs[i];
+  abrirDlg("Convocatoria",
+    campo("c_nom","Nombre",c.nombre)+
+    campo("c_mes","Mes del acta",c.mes)+
+    '<p class="note">El tipo no se puede cambiar: una ordinaria y una de provisionales '+
+    'reparten de forma distinta. Si te equivocaste de tipo, bórrala y crea la otra.</p>',
+    [{txt:"Cancelar"},{txt:"Guardar", clase:"", fn:()=>{
+      const n = v("c_nom"); if(!n){ toast("Ponle un nombre"); return false; }
+      c.nombre = n; c.mes = v("c_mes"); guardar(); pinta(); toast("Guardado");
+    }}]);
 }
 
 function pintaDetalle(){
@@ -313,9 +350,9 @@ function pintaDetalle(){
   $("#convSub").textContent = prov
     ? "Plazas de titulares de baja larga. Quien las coge entra con la letra del titular y una R detrás, y la pierde cuando el titular vuelve."
     : "Convocatoria ordinaria de líneas.";
-  $("#convEstado").textContent = c.estado==="cerrada" ? "cerrada" : "abierta";
+  $("#convEstado").textContent = c.estado==="cerrada" ? "archivada" : "abierta";
   $("#convEstado").className = "pill " + (c.estado==="cerrada" ? "p-mute" : "p-ok");
-  $("#btnCerrarConv").textContent = c.estado==="cerrada" ? "Reabrir" : "Cerrar convocatoria";
+  $("#btnCerrarConv").textContent = c.estado==="cerrada" ? "Desarchivar" : "Archivar";
   $("#convMes").value = S(c.mes);
   $("#convCascada").checked = !!c.cascada;
   $("#convCascada").parentElement.hidden = prov;
@@ -588,7 +625,8 @@ function guardaAlta(m){
 /* ══════════ acta ══════════ */
 function pintaActa(){
   const sel = $("#actaSel"), antes = sel.value;
-  sel.innerHTML = DB.convs.map((c,i)=>'<option value="'+i+'">'+esc(c.nombre)+'</option>').join("")
+  sel.innerHTML = ordenadas().map(({c,i})=>'<option value="'+i+'">'+esc(c.nombre)+
+      (c.estado==="cerrada"?" (archivada)":"")+'</option>').join("")
     || '<option value="">— no hay convocatorias —</option>';
   if(antes && antes < DB.convs.length) sel.value = antes;
   const i = +sel.value, c = DB.convs[i];
@@ -874,9 +912,28 @@ $("#btnCargaInicio").onclick = () => { ir("fichero"); setTimeout(()=>$("#fileXls
 $("#btnNuevaConvO").onclick = () => nuevaConv("ord");
 $("#btnNuevaConvP").onclick = () => nuevaConv("prov");
 function nuevaConv(tipo){
+  const yaHay = DB.convs.filter(c => c.tipo===tipo && c.estado!=="cerrada");
+  if(yaHay.length){
+    const n = ordenadas().find(x => x.c === yaHay[yaHay.length-1]);
+    abrirDlg("Ya tienes una abierta",
+      '<p>Hay '+(yaHay.length>1 ? yaHay.length+' convocatorias abiertas' : 'una convocatoria abierta')+
+      ' de ese tipo: <b>'+esc(yaHay[yaHay.length-1].nombre)+'</b>, con '+
+      yaHay[yaHay.length-1].vacantes.length+' plazas y '+
+      yaHay[yaHay.length-1].solicitudes.length+' solicitudes.</p>'+
+      '<p>Casi siempre lo que quieres es seguir en esa. Si creas otra, las solicitudes '+
+      'quedan repartidas entre dos y ninguna de las dos reparte bien.</p>',
+      [{txt:"Cancelar"},
+       {txt:"Abrir la que ya tengo", clase:"", fn:()=>{ convAbierta = n.i; pinta(); }},
+       {txt:"Crear otra igual", clase:"danger", fn:()=>creaConv(tipo)}]);
+    return;
+  }
+  creaConv(tipo);
+}
+function creaConv(tipo){
   const mes = new Date().toLocaleDateString("es-ES",{month:"long",year:"numeric"}).toUpperCase();
   DB.convs.push({ nombre:(tipo==="prov"?"Relevos provisionales ":"Líneas ")+mes, tipo,
-    estado:"abierta", mes, cascada: tipo!=="prov", vacantes:[], solicitudes:[] });
+    estado:"abierta", mes, creada: Date.now(), cascada: tipo!=="prov",
+    vacantes:[], solicitudes:[] });
   guardar(); convAbierta = DB.convs.length-1; pinta();
 }
 $("#btnVolverConvs").onclick = () => { convAbierta = null; pinta(); };
