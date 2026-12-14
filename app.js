@@ -79,6 +79,9 @@ function resolver(conv){
 
   for(const s of sol){
     if(tomada.has(S(s.m))) continue;                    // ya tiene plaza cerrada a mano
+    /* sin ficha en el padrón o sin antigüedad no hay forma de ordenarlo:
+       queda fuera del reparto en vez de colarse al final de la cola */
+    if(!cond(s.m) || !aFecha(s.c.antig)){ s.sinDatos = true; continue; }
     for(const p of (s.prefs||[])){
       if(!S(p)) continue;
       const v = vac.find(v => !v.para && linKey(v.linea)===linKey(p)
@@ -119,7 +122,7 @@ function adjudicar(conv){
     return {
       m:S(s.m), nom:s.c.nom, antig:s.c.antig, turno:s.c.turno,
       lineaActual:s.c.linea, prefs:(s.prefs||[]).filter(S),
-      respeta:!!s.respeta,
+      respeta:!!s.respeta, sinDatos: !!s.sinDatos,
       linea: v ? v.linea : "", letra: v ? v.letraFinal : "",
       titular: v ? S(v.titular) : "", cerrada: v ? v.manual : false
     };
@@ -408,6 +411,13 @@ function pintaDetalle(){
       h += '<p class="note" style="margin-top:12px"><b>Se quedan fuera ('+fuera.length+'):</b> '+
         fuera.map(f=>esc(f.nom)+" ("+esc(f.m)+")").join(" · ") + '</p>';
     }
+    const malos = r.filas.filter(f=>f.sinDatos);
+    if(malos.length){
+      h = '<div class="warnbox" style="background:var(--red-soft);border-color:var(--red);color:var(--red)">'+
+          '<b>'+malos.length+'</b> fuera del reparto por falta de datos: '+
+          malos.map(f=>esc(f.m)).join(", ")+'. Ábrelos en la lista de arriba y pon nombre y antigüedad.'+
+          '</div>' + h;
+    }
     const auto = r.vac.filter(v=>v.auto);
     if(auto.length){
       h = '<div class="warnbox">Han entrado <b>'+auto.length+'</b> plazas más porque las dejan '+
@@ -495,7 +505,8 @@ function editaVac(i){
   const x = i>=0 ? c.vacantes[i] : { titular:"",linea:"",nomLinea:"",letra:"",turno:"",tipo:"",adjudicada:"" };
   abrirDlg(i>=0 ? "Plaza" : "Nueva plaza",
     (prov ? campo("f_tit","Matrícula del titular de baja",x.titular)+
-      '<p class="note" style="margin:-4px 0 12px">Con la matrícula del titular, la línea, la letra y el turno salen solos.</p>' : "")+
+      '<p class="note" style="margin:-4px 0 12px">Con la matrícula del titular, la línea, la letra y el turno salen solos.</p>'+
+      '<div id="altaRapida" hidden>'+ fichaAlta() +'</div>' : "")+
     '<div class="grid" style="grid-template-columns:1fr 1fr">'+
     campo("f_linea","Línea",x.linea)+campo("f_letra","Letra de franqueo",x.letra)+
     campo("f_turno","Turno",x.turno)+
@@ -504,6 +515,7 @@ function editaVac(i){
     '</select></label></div>'+
     campo("f_adj","Adjudicada a (matrícula) — déjalo vacío y la reparte la antigüedad",x.adjudicada),
     [{txt:"Cancelar"},{txt:"Guardar", clase:"", fn:()=>{
+      if(prov && S(v("f_tit")) && !cond(v("f_tit")) && !guardaAlta(v("f_tit"))) return false;
       const o = i>=0 ? x : {}; if(i<0) c.vacantes.push(o);
       Object.assign(o, { linea:v("f_linea"), letra:v("f_letra"), turno:v("f_turno"),
                          tipo:v("f_tipo"), adjudicada:v("f_adj") });
@@ -516,6 +528,7 @@ function editaVac(i){
       o.nomLinea = nombreLinea(o.linea);
       guardar(); pinta(); toast("Guardado");
     }}]);
+  if(prov) vigilaMatricula("f_tit");
 }
 
 /* solicitud */
@@ -525,17 +538,51 @@ function editaSol(i){
   const p = (s.prefs||[]).filter(S);
   abrirDlg(i>=0 ? "Solicitud" : "Nueva solicitud",
     campo("f_m","Matrícula",s.m)+
+    '<div id="altaRapida" hidden>'+ fichaAlta() +'</div>'+
     campo("f_prefs","Líneas que pide, por orden y separadas por guiones",p.join("-"))+
     '<p class="note" style="margin:-4px 0 12px">Por ejemplo: 3122-3336-3129. Coge la primera que siga libre.</p>'+
     (prov ? "" : '<label class="row" style="gap:8px"><input type="checkbox" id="f_resp" '+
       (s.respeta?"checked":"")+' style="width:auto"><span>Respetar turno</span></label>'),
     [{txt:"Cancelar"},{txt:"Guardar", clase:"", fn:()=>{
       const mm = v("f_m"); if(!mm){ toast("Falta la matrícula"); return false; }
+      if(!cond(mm) && !guardaAlta(mm)) return false;
       const o = i>=0 ? s : {}; if(i<0) c.solicitudes.push(o);
       Object.assign(o, { m:mm, prefs:v("f_prefs").split(/[-,;\s]+/).map(S).filter(Boolean),
                          respeta: prov ? false : !!($("#f_resp")||{}).checked, anulada: !!o.anulada });
       guardar(); pinta(); toast("Guardado");
     }}]);
+  vigilaMatricula("f_m");
+}
+
+/* ── alta rápida: cuando la matrícula no está en el padrón ── */
+function fichaAlta(){
+  return '<div class="warnbox">Esa matrícula no está en el padrón. Sin antigüedad no puedo ordenarla, '+
+         'así que rellena al menos el nombre y la fecha: se dará de alta en el padrón al guardar.</div>'+
+         '<div class="grid" style="grid-template-columns:1fr 1fr">'+
+         campo("a_nom","Nombre","") +
+         campo("a_antig","Antigüedad de empresa","","date") +
+         campo("a_linea","Línea actual (0 = Grupo 0)","") +
+         campo("a_letra","Letra de franqueo","") +
+         campo("a_turno","Turno (1 = tarde / 2 = mañana)","") +
+         '<label class="fld" style="margin-bottom:10px">Tipo de plaza<select id="a_tipo">'+
+           ["","Fija","Relevo"].map(t=>'<option>'+t+'</option>').join("")+
+         '</select></label></div>';
+}
+function vigilaMatricula(id){
+  const e = $("#"+id), caja = $("#altaRapida"); if(!e || !caja) return;
+  const mira = () => { caja.hidden = !S(e.value) || !!cond(S(e.value)); };
+  e.oninput = mira; mira();
+}
+function guardaAlta(m){
+  const nom = v("a_nom"), antig = v("a_antig");
+  if(!nom || !antig){ toast("Pon al menos el nombre y la antigüedad"); return false; }
+  const o = { m, nom, antig, linea:v("a_linea"), letra:v("a_letra"), turno:v("a_turno"),
+              tipo:v("a_tipo"), nomLinea:"", grVac:"", zona:"", os:"", tl:"",
+              nota:"Dado de alta desde una convocatoria" };
+  o.nomLinea = nombreLinea(o.linea);
+  DB.conductores.push(o);
+  toast(nom + " añadido al padrón");
+  return true;
 }
 
 /* ══════════ acta ══════════ */
