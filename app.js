@@ -1,5 +1,6 @@
 
 "use strict";
+const VERSION = "v11";
 /* ══════════ estado ══════════ */
 const KEY = "emb_comision_lineas_v1";
 let DB = { v:1, conductores:[], bajas:[], convs:[], seq:1 };
@@ -185,6 +186,18 @@ function ir(v, filtro){
 }
 /* ══════════ pintado ══════════ */
 function pinta(){
+  try{ pintaTodo(); }
+  catch(err){
+    console.error(err);
+    const caja = document.querySelector("main > section:not([hidden])");
+    if(caja) caja.innerHTML = '<div class="card"><div class="warnbox" style="background:var(--red-soft);'+
+      'border-color:var(--red);color:var(--red)"><b>Algo ha fallado al pintar esta pantalla.</b><br>'+
+      'Casi siempre es que los ficheros de la app son de versiones distintas: vuelve a subir '+
+      '<b>app.js</b>, <b>index.html</b> y <b>sw.js</b> juntos, y recarga.<br><br>'+
+      'Versión cargada: <b>'+VERSION+'</b><br>Fallo: '+esc(err.message)+'</div></div>';
+  }
+}
+function pintaTodo(){
   const hay = DB.conductores.length > 0;
   $("#sinDatos").hidden = hay; $("#conDatos").hidden = !hay;
   $("#estado").textContent = hay ? (DB.conductores.length + " conductores") : "sin datos";
@@ -642,14 +655,24 @@ function guardaAlta(m){
 /* ══════════ acta ══════════ */
 function pintaActa(){
   const sel = $("#actaSel"), antes = sel.value;
-  sel.innerHTML = ordenadas().map(({c,i})=>'<option value="'+i+'">'+esc(c.nombre)+
-      (c.estado==="cerrada"?" (archivada)":"")+'</option>').join("")
+  sel.innerHTML = ordenadas().map(({c,i})=>{
+      const n = c.solicitudes.filter(s=>!s.anulada).length;
+      return '<option value="'+i+'">'+esc(c.nombre)+
+        (c.estado==="cerrada"?" · archivada":"")+' · '+(n?n+" solicitudes":"sin solicitudes")+
+        '</option>'; }).join("")
     || '<option value="">— no hay convocatorias —</option>';
   if(antes && antes < DB.convs.length) sel.value = antes;
   const i = +sel.value, c = DB.convs[i];
   const box = $("#actaBox");
   if(!c){ box.innerHTML = '<div class="empty"><b>No hay convocatorias</b><p>Crea una para poder sacar el acta.</p></div>'; return; }
 
+  const vivas = c.solicitudes.filter(s=>!s.anulada).length;
+  if(!vivas){
+    box.innerHTML = '<div class="empty"><b>«'+esc(c.nombre)+'» no tiene solicitudes</b>'+
+      '<p>Por eso el acta sale vacía. Elige otra convocatoria en el desplegable de arriba, '+
+      'o métele las solicitudes en la pestaña Convocatorias.</p></div>';
+    return;
+  }
   box.innerHTML =
     '<div class="note noprint" style="margin-bottom:10px">Pincha una fila para cambiar a mano '+
     'la plaza que le toca. El acta se recalcula sola.</div>' + actaHTML(c);
@@ -1063,6 +1086,8 @@ $("#btnBorrar").onclick = () => confirmar("Borrar todos los datos?",
 
 try{ const t = localStorage.getItem(KEY+"_tema"); if(t) document.documentElement.setAttribute("data-theme", t); }catch(e){}
 cargar();
+const _sub=document.querySelector(".brand small");
+if(_sub) _sub.textContent += "  ·  " + VERSION;
 if(typeof cargarCfg==="function"){ cargarCfg(); if(listo()) marcaSync("…","p-mute"); }
 ir("inicio");
 if(typeof sincroniza==="function" && listo()) setTimeout(()=>sincroniza(false), 900);
