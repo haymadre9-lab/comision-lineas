@@ -61,6 +61,8 @@ function nombreLinea(l){
   return c ? c.nomLinea : "";
 }
 const esBaja = m => DB.bajas.some(b => S(b.titular)===S(m));
+/* ocupa su plaza como relevo provisional: la letra lleva una R detrás */
+const esProvisional = c => !!c && !esG0(c.linea) && /R$/.test(norm(c.letra));
 const sinR   = L => { const s=norm(L); return s.endsWith("R") ? s.slice(0,-1) : s; };
 
 /* ══════════ motor de adjudicación ══════════ */
@@ -89,7 +91,11 @@ function resolver(conv){
                  && (!s.respeta || !S(s.c.turno) || S(v.turno)===S(s.c.turno)));
       if(v){
         v.para = S(s.m); tomada.add(S(s.m));
-        if(conv.cascada && s.c && !esG0(s.c.linea)){
+        /* Si la plaza que deja la ocupaba como relevo provisional (letra con R),
+           no es suya: es del titular de baja. No sale en esta convocatoria. */
+        if(esProvisional(s.c)){
+          s.dejaProvisional = true;
+        } else if(conv.cascada && s.c && !esG0(s.c.linea)){
           libres.push({ linea:s.c.linea, nomLinea:s.c.nomLinea, letra:s.c.letra,
                         turno:s.c.turno, tipo:s.c.tipo, origen:"deja "+S(s.c.nom) });
         }
@@ -123,7 +129,8 @@ function adjudicar(conv){
     return {
       m:S(s.m), nom:s.c.nom, antig:s.c.antig, turno:s.c.turno,
       lineaActual:s.c.linea, prefs:(s.prefs||[]).filter(S),
-      respeta:!!s.respeta, sinDatos: !!s.sinDatos,
+      respeta:!!s.respeta, sinDatos: !!s.sinDatos, dejaProvisional: !!s.dejaProvisional,
+      letraActual: s.c.letra,
       linea: v ? v.linea : "", letra: v ? v.letraFinal : "",
       titular: v ? S(v.titular) : "", cerrada: v ? v.manual : false
     };
@@ -447,6 +454,14 @@ function pintaDetalle(){
     if(fuera.length){
       h += '<p class="note" style="margin-top:12px"><b>Se quedan fuera ('+fuera.length+'):</b> '+
         fuera.map(f=>esc(f.nom)+" ("+esc(f.m)+")").join(" · ") + '</p>';
+    }
+    const prov2 = r.filas.filter(f=>f.dejaProvisional);
+    if(prov2.length){
+      h = '<div class="warnbox">'+
+          prov2.map(f=>'<b>'+esc(f.nom)+'</b> deja la '+esc(f.lineaActual)+' ('+esc(f.letraActual)+')').join(" · ")+
+          '. Esa plaza la ocupaba como relevo provisional, así que no es suya: '+
+          '<b>no sale en esta convocatoria</b> y queda para la siguiente. '+
+          'El titular de baja se queda sin quien le cubra.</div>' + h;
     }
     const malos = r.filas.filter(f=>f.sinDatos);
     if(malos.length){
