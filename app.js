@@ -85,6 +85,7 @@ function resolver(conv){
     /* sin ficha en el padrón o sin antigüedad no hay forma de ordenarlo:
        queda fuera del reparto en vez de colarse al final de la cola */
     if(!cond(s.m) || !aFecha(s.c.antig)){ s.sinDatos = true; continue; }
+    if(s.sinPlaza) continue;            // dejado sin plaza a mano: sigue en el acta
     for(const p of (s.prefs||[])){
       if(!S(p)) continue;
       const v = vac.find(v => !v.para && linKey(v.linea)===linKey(p)
@@ -416,7 +417,8 @@ function pintaDetalle(){
     tr.innerHTML =
       '<td class="num"><b>'+esc(s.m)+'</b></td>'+
       '<td>'+(cc?esc(cc.nom):'<span class="pill p-bad">no está en el padrón</span>')+
-        (s.anulada?' <span class="pill p-mute">anulada</span>':'')+'</td>'+
+        (s.anulada?' <span class="pill p-mute">anulada</span>':'')+
+        (s.sinPlaza?' <span class="pill p-warn">sin plaza a mano</span>':'')+'</td>'+
       '<td class="num">'+(cc?fFecha(cc.antig):'')+'</td>'+
       '<td class="num">'+(cc?esc(cc.turno):'')+'</td>'+
       '<td class="num">'+(cc? (esG0(cc.linea)?'<span class="pill p-mute">Grupo 0</span>':esc(cc.linea)) :'')+'</td>'+
@@ -647,10 +649,21 @@ function pintaActa(){
   const i = +sel.value, c = DB.convs[i];
   const box = $("#actaBox");
   if(!c){ box.innerHTML = '<div class="empty"><b>No hay convocatorias</b><p>Crea una para poder sacar el acta.</p></div>'; return; }
+
+  box.innerHTML =
+    '<div class="note noprint" style="margin-bottom:10px">Pincha una fila para cambiar a mano '+
+    'la plaza que le toca. El acta se recalcula sola.</div>' + actaHTML(c);
+  box.querySelectorAll("tbody tr").forEach(tr => {
+    tr.style.cursor = "pointer";
+    tr.title = "Pincha para cambiar la plaza que se le adjudica";
+    tr.onclick = () => cambiaAdjudicacion(i, tr.dataset.m);
+  });
+}
+
+function actaHTML(c){
   const r = adjudicar(c), prov = c.tipo==="prov";
   const filas = r.filas.slice().sort((a,b)=>ord(a.antig)-ord(b.antig));
-  box.innerHTML =
-    '<h2 style="text-align:center;font-size:23px;margin-bottom:14px;border:2px solid currentColor;padding:10px">'+
+  return '<h2 style="text-align:center;font-size:23px;margin-bottom:14px;border:2px solid currentColor;padding:10px">'+
       (prov?"ADJUDICACION DE RELEVOS PROVISIONALES ":"ADJUDICACION DE LINEAS ")+esc(norm(c.mes))+'</h2>'+
     '<div class="scroll"><table><thead><tr>'+
       '<th>NUM.</th><th>NOMBRE</th><th>ANTIGÜEDAD</th><th>TURNO</th>'+
@@ -659,7 +672,7 @@ function pintaActa(){
       (prov?'<th>LETRA PROVISIONAL</th>':'')+
     '</tr></thead><tbody>'+
     filas.map(f =>
-      '<tr><td class="num">'+esc(f.m)+'</td><td>'+esc(f.nom)+'</td>'+
+      '<tr data-m="'+esc(f.m)+'"><td class="num">'+esc(f.m)+'</td><td>'+esc(f.nom)+'</td>'+
       '<td class="num">'+fFecha(f.antig)+'</td><td class="num">'+esc(f.turno)+'</td>'+
       (prov?'':'<td>'+(f.respeta?"SI":"")+'</td>')+
       '<td class="num">'+(esG0(f.lineaActual)?"Grupo 0":esc(f.lineaActual))+'</td>'+
@@ -667,6 +680,50 @@ function pintaActa(){
       '<td class="num"><b>'+esc(f.linea)+'</b></td>'+
       (prov?'<td><b>'+esc(f.letra)+'</b></td>':'')+'</tr>').join("")+
     '</tbody></table></div>';
+}
+
+/* cambiar a mano la plaza de un conductor: se guarda en la convocatoria,
+   así el acta y los datos siguen diciendo lo mismo */
+function cambiaAdjudicacion(iConv, m){
+  const c = DB.convs[iConv]; if(!c || !m) return;
+  const r = adjudicar(c);
+  const suya = r.vac.find(v => S(v.para)===S(m));
+  const libres = r.vac.map((v,j) => ({ v, j }))
+    .filter(x => !x.v.para || S(x.v.para)===S(m));
+  abrirDlg("Plaza de "+esc(nomDe(m)||m),
+    '<label class="fld">Qué plaza se le adjudica<select id="ad_v">'+
+      '<option value=""'+(((c.solicitudes.find(s=>S(s.m)===S(m))||{}).sinPlaza)?" selected":"")+
+        '>— ninguna: se queda sin plaza —</option>'+
+      libres.map(x => '<option value="'+x.j+'"'+(x.v===suya?" selected":"")+'>'+
+        esc(x.v.linea)+' · '+esc(x.v.letraFinal||x.v.letra||"sin letra")+
+        ' · turno '+esc(x.v.turno)+' · '+esc(x.v.tipo||"")+'</option>').join("")+
+    '</select></label>'+
+    '<p class="note">Solo salen las plazas de esta convocatoria que están libres, más la suya. '+
+    'Lo que elijas queda fijado a mano y el reparto por antigüedad ya no lo toca. '+
+    'Si le dejas sin plaza sigue saliendo en el acta, pero sin línea.</p>'+
+    (suya ? '<p class="note">Ahora tiene la <b>'+esc(suya.linea)+'</b> '+
+      (suya.manual ? 'fijada a mano.' : 'por antigüedad.')+'</p>' : ''),
+    [{txt:"Cancelar"},
+     ...(suya && suya.manual ? [{txt:"Soltar y dejar que lo reparta la antigüedad", fn:()=>{
+        c.vacantes.forEach(v => { if(S(v.adjudicada)===S(m)) v.adjudicada = ""; });
+        guardar(); pinta(); toast("Vuelve a repartirlo la antigüedad");
+     }}] : []),
+     {txt:"Guardar", clase:"", fn:()=>{
+        const j = v("ad_v");
+        c.vacantes.forEach(v => { if(S(v.adjudicada)===S(m)) v.adjudicada = ""; });
+        const sol = c.solicitudes.find(s => S(s.m)===S(m));
+        if(j === ""){
+          /* queda fuera del reparto pero sigue saliendo en el acta: si solo se
+             le quitara la adjudicación, la antigüedad se la devolvería al momento */
+          if(sol) sol.sinPlaza = true;
+          toast("Se queda sin plaza");
+        } else if(c.vacantes[+j]){
+          c.vacantes[+j].adjudicada = S(m);
+          if(sol) sol.sinPlaza = false;
+          toast("Guardado");
+        }
+        guardar(); pinta();
+     }}]);
 }
 
 /* ══════════ Excel: leer ══════════ */
